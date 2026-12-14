@@ -3,16 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="FitStreak — a zero-login fitness, activity and wellness tracker for students. Log movement, hit your weekly goal, and keep your streak alive." />
+    <meta name="description" content="UnWind — a zero-login fitness, activity and wellness tracker for students. Log movement, hit your weekly goal, and keep your streak alive." />
     <meta name="theme-color" content="#f5f6f2" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0a0d0b" media="(prefers-color-scheme: dark)" />
-    <title>FitStreak — Student Fitness & Wellness Tracker</title>
+    <title>UnWind — Student Fitness & Wellness Tracker</title>
     <script>
       // Apply the saved theme before first paint to avoid a flash.
       (function () {
         try {
-          var raw = localStorage.getItem('fitstreak:v1');
+          var raw = localStorage.getItem('unwind:v1') || localStorage.getItem('fitstreak:v1');
           var theme = raw ? (JSON.parse(raw).settings || {}).theme : null;
           if (!theme) theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           if (theme === 'dark') document.documentElement.classList.add('dark');
@@ -21,7 +22,7 @@
     </script>
   </head>
   <body>
-    <noscript>FitStreak needs JavaScript enabled to run.</noscript>
+    <noscript>UnWind needs JavaScript enabled to run.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

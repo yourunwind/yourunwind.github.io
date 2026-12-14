@@ -1,5 +1,5 @@
 /**
- * FitStreak server — optional. The app is fully usable as static files; this
+ * UnWind server — optional. The app is fully usable as static files; this
  * adds the AI coach endpoint and short-lived device-sync codes, and serves the
  * built client. `--dev` mounts Vite in middleware mode for hot reload.
  *
@@ -108,9 +108,9 @@ api.post('/sync', limit(10, 60_000), (req, res) => {
   }
   try {
     const parsed = JSON.parse(payload) as { app?: unknown };
-    if (parsed.app !== 'fitstreak') throw new Error('bad');
+    if (parsed.app !== 'unwind' && parsed.app !== 'fitstreak') throw new Error('bad');
   } catch {
-    res.status(400).json({ error: 'Sync data must be a FitStreak backup.' });
+    res.status(400).json({ error: 'Sync data must be a UnWind backup.' });
     return;
   }
   sweep();
@@ -170,6 +170,6 @@ if (DEV) {
 }
 
 httpServer.listen(PORT, () => {
-  console.log(`FitStreak ${DEV ? '(dev) ' : ''}running at http://localhost:${PORT}`);
+  console.log(`UnWind ${DEV ? '(dev) ' : ''}running at http://localhost:${PORT}`);
   console.log(aiConfigured() ? `AI coach: enabled (${COACH_MODEL})` : 'AI coach: offline mode (set ANTHROPIC_API_KEY to enable)');
 });

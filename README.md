@@ -1,4 +1,4 @@
-# FitStreak — Fitness, Activity & Student Wellness Tracker
+# UnWind — Fitness, Activity & Student Wellness Tracker
 
 A responsive, local-first web app for students to log workouts, track a weekly active-minutes goal, keep streaks, and balance sleep, study, food and hydration. No login: everything is stored in your browser (localStorage) and works in incognito. All sample data is fictional.
 

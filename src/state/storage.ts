@@ -4,7 +4,24 @@ import { buildSampleState } from '../lib/sampleData';
 import { emptyState } from '../lib/defaults';
 import type { AppState, Theme } from '../lib/types';
 
-export const STORAGE_KEY = 'fitstreak:v1';
+export const STORAGE_KEY = 'unwind:v1';
+/** The app used to be called FitStreak; data saved under the old key is moved on first load. */
+export const LEGACY_STORAGE_KEY = 'fitstreak:v1';
+
+function readSaved(): string | null {
+  const current = localStorage.getItem(STORAGE_KEY);
+  if (current !== null) return current;
+  const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+  if (legacy !== null) {
+    try {
+      localStorage.setItem(STORAGE_KEY, legacy);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      /* quota or blocked: keep using the old copy this session */
+    }
+  }
+  return legacy;
+}
 
 export function preferredTheme(): Theme {
   try {
@@ -17,7 +34,7 @@ export function preferredTheme(): Theme {
 export function loadState(today: string): { state: AppState; firstRun: boolean } {
   let raw: string | null = null;
   try {
-    raw = localStorage.getItem(STORAGE_KEY);
+    raw = readSaved();
   } catch {
     // Storage blocked (rare privacy modes) — the app still works in-memory.
     return { state: buildSampleState(today, preferredTheme()), firstRun: true };

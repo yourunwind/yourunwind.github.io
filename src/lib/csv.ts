@@ -59,5 +59,5 @@ export function parseCSV(text: string): string[][] {
 }
 
 export function csvFileName(today: string, suffix = 'activities'): string {
-  return `fitstreak-${suffix}-${today}.csv`;
+  return `unwind-${suffix}-${today}.csv`;
 }

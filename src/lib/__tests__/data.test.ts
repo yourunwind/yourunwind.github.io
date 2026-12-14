@@ -32,7 +32,7 @@ describe('CSV', () => {
     expect(rows).toHaveLength(3);
     expect(rows[1]).toEqual([TODAY, 'Running', '30', '4', 'Energized', 'Park, then "stairs"']);
     expect(rows[2][5]).toBe('multi\nline');
-    expect(csvFileName(TODAY)).toBe('fitstreak-activities-2026-12-14.csv');
+    expect(csvFileName(TODAY)).toBe('unwind-activities-2026-12-14.csv');
   });
   it('handles a BOM and CRLF', () => {
     expect(parseCSV(String.fromCharCode(0xfeff) + 'a,b\r\n1,2\r\n')).toEqual([

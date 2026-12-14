@@ -31,7 +31,7 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 export function showNotification(title: string, body: string): boolean {
   if (!notificationsSupported() || Notification.permission !== 'granted') return false;
   try {
-    new Notification(title, { body, icon: '/favicon.svg', tag: `fitstreak-${title}` });
+    new Notification(title, { body, icon: `${import.meta.env.BASE_URL}icon-512.png`, tag: `unwind-${title}` });
     return true;
   } catch {
     return false;

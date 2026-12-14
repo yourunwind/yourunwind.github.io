@@ -13,7 +13,6 @@ import {
   Smartphone,
   Sun,
   Timer as TimerIcon,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useApp, useUI, type Route } from '../../state/context';
@@ -25,19 +24,32 @@ import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { MOBILE_PRIMARY, NAV_ITEMS, navItem } from './nav';
 
+const LOGO_URL = `url("${import.meta.env.BASE_URL}logo-mask.png")`;
+/** The UnWind mark is a white-on-transparent PNG used as a mask, so it takes the brand gradient. */
+const LOGO_MASK = {
+  maskImage: LOGO_URL,
+  WebkitMaskImage: LOGO_URL,
+  maskSize: 'contain',
+  WebkitMaskSize: 'contain',
+  maskRepeat: 'no-repeat',
+  WebkitMaskRepeat: 'no-repeat',
+  maskPosition: 'center',
+  WebkitMaskPosition: 'center',
+} as const;
+
 function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#0b1210] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] dark:bg-[#16201a]">
-        <Zap size={19} className="fill-[url(#fs-grad)] text-[#4ade80]" strokeWidth={2.2} aria-hidden="true" />
+        <span className="h-[26px] w-[26px] bg-[linear-gradient(135deg,#22c55e,#a3e635)]" style={LOGO_MASK} aria-hidden="true" />
       </span>
       {!compact && (
         <span className="leading-none">
-          <span className="block text-[17px] font-extrabold tracking-[-0.03em] text-ink">FitStreak</span>
+          <span className="block text-[17px] font-extrabold tracking-[-0.03em] text-ink">UnWind</span>
           <span className="block text-[11px] font-medium text-ink-3">Move · Focus · Recover</span>
         </span>
       )}
-      {compact && <span className="text-[17px] font-extrabold tracking-[-0.03em] text-ink">FitStreak</span>}
+      {compact && <span className="text-[17px] font-extrabold tracking-[-0.03em] text-ink">UnWind</span>}
     </div>
   );
 }
@@ -300,7 +312,7 @@ function MobileTopBar() {
   const { openLog } = useUI();
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-2 border-b border-line bg-bg/85 px-4 backdrop-blur-xl lg:hidden">
-      <a href="#/" aria-label="FitStreak home">
+      <a href="#/" aria-label="UnWind home">
         <Logo compact />
       </a>
       <div className="flex min-w-0 items-center gap-1">
@@ -434,14 +446,6 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const [moreOpen, setMoreOpen] = useState(false);
   return (
     <div className="min-h-dvh">
-      <svg width="0" height="0" className="absolute" aria-hidden="true">
-        <defs>
-          <linearGradient id="fs-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#22c55e" />
-            <stop offset="1" stopColor="#a3e635" />
-          </linearGradient>
-        </defs>
-      </svg>
       <a
         href="#main"
         className="sr-only-focusable fixed top-2 left-2 z-[80] rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-surface"

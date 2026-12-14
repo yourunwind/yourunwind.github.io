@@ -1,4 +1,4 @@
-/** Shared domain types for FitStreak. Pure data — no runtime code. */
+/** Shared domain types for UnWind. Pure data — no runtime code. */
 
 export const PRESET_ACTIVITIES = [
   'Walking',

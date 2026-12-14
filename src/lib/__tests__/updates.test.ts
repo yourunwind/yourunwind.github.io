@@ -3,7 +3,7 @@ import { cadenceScale, formatTick, niceScale } from '../chartScale';
 import { QUOTES, quoteFor } from '../quotes';
 import { nextReminder, nextSleepReminder } from '../reminderClock';
 import { advanceStudyTimer, modeBlurb, phaseDurationMs, remainingMs } from '../study';
-import { sanitizeState } from '../backup';
+import { backupFileName, createBackup, parseBackup, sanitizeState } from '../backup';
 import { DEFAULT_STUDY_TIMER } from '../defaults';
 import { RINGTONES } from '../sound';
 import { RINGTONE_IDS } from '../types';
@@ -94,6 +94,16 @@ describe('reminder countdown', () => {
   it('shows the soonest reminder', () => {
     expect(nextReminder({})).toBeNull();
     expect(nextReminder({ hydration: 5000, movement: 2000, sleep: 9000 })).toEqual({ key: 'movement', at: 2000 });
+  });
+});
+
+describe('rename to UnWind', () => {
+  it('new backups are tagged unwind and old FitStreak backups still restore', () => {
+    const state = sanitizeState(null, TODAY).state;
+    expect(JSON.parse(createBackup(state)).app).toBe('unwind');
+    expect(backupFileName(TODAY)).toBe(`unwind-backup-${TODAY}.json`);
+    expect(parseBackup(JSON.stringify({ app: 'fitstreak', version: 1, data: { activities: [] } }), TODAY).ok).toBe(true);
+    expect(parseBackup(JSON.stringify({ app: 'someone-else', version: 1, data: { activities: [] } }), TODAY).ok).toBe(false);
   });
 });
 

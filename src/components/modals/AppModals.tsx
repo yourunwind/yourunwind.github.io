@@ -155,7 +155,7 @@ function RemindersForm({ onDone }: { onDone: () => void }) {
     dispatch({ type: 'reminders/set', reminders: r });
     const count = [r.hydration, r.movement, r.posture, r.sleep].filter(Boolean).length;
     toast({
-      message: count ? `${count} reminder${count === 1 ? '' : 's'} on${perm === 'granted' ? '' : ' — shown as in-app toasts while FitStreak is open'}` : 'All reminders off',
+      message: count ? `${count} reminder${count === 1 ? '' : 's'} on${perm === 'granted' ? '' : ' — shown as in-app toasts while UnWind is open'}` : 'All reminders off',
       tone: 'success',
     });
     onDone();
@@ -268,7 +268,7 @@ export function RemindersModal({ open, onClose }: { open: boolean; onClose: () =
       open={open}
       onClose={onClose}
       title="Reminders"
-      description="Gentle nudges while FitStreak is open in a tab."
+      description="Gentle nudges while UnWind is open in a tab."
       icon={<Bell size={19} />}
       footer={
         <>
@@ -345,7 +345,7 @@ function HealthImportBody({ onDone }: { onDone: () => void }) {
         <Button variant="primary" icon={<FileUp size={17} />} onClick={() => fileRef.current?.click()}>
           Choose file
         </Button>
-        <Button variant="ghost" icon={<FileDown size={16} />} onClick={() => downloadText('fitstreak-health-sample.csv', sampleHealthCsv(today), 'text/csv')}>
+        <Button variant="ghost" icon={<FileDown size={16} />} onClick={() => downloadText('unwind-health-sample.csv', sampleHealthCsv(today), 'text/csv')}>
           Sample CSV
         </Button>
       </div>
@@ -429,7 +429,7 @@ function SyncBody({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<AppState | null>(null);
 
-  const offlineMsg = 'Sync server is not reachable. FitStreak still works fully offline — use Personal Data → Export JSON backup instead.';
+  const offlineMsg = 'Sync server is not reachable. UnWind still works fully offline — use Personal Data → Export JSON backup instead.';
 
   const push = async () => {
     setBusy('push');

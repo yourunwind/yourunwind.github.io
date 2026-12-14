@@ -1,6 +1,6 @@
 /**
  * Optional health-data import: parse workout CSV/JSON exports from phones and
- * watches into FitStreak activities with validation and duplicate prevention.
+ * watches into UnWind activities with validation and duplicate prevention.
  */
 import { parseCSV } from './csv';
 import { uid, type IdFactory } from './ids';
