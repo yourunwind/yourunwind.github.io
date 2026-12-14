@@ -1,21 +1,58 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { ChefHat, Leaf, Plus, Search, Sparkles, Trash2, Utensils, X, Zap } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { BookOpen, ChefHat, Drumstick, Leaf, Plus, Scale, Search, Sparkles, Trash2, Utensils, X, Zap } from 'lucide-react';
 import { useApp, useUI } from '../state/context';
 import { FOOD_CATALOG } from '../lib/foodCatalog';
+import type { Recipe } from '../lib/recipes';
 import { formatLong, lastNDays } from '../lib/dates';
-import { dayNutrition, proteinTargetG, recoveryPicks, scaleDish, searchDishes, SERVING_OPTIONS } from '../lib/nutrition';
-import { CUISINES, MEAL_SLOTS, type Cuisine, type Dish, type FoodLog, type MealSlot } from '../lib/types';
+import {
+  dayNutrition,
+  formatServings,
+  proteinTargetG,
+  recoveryPicks,
+  rescaleLog,
+  scaleAmount,
+  scaledQty,
+  scaleDish,
+  searchDishes,
+  SERVING_MAX,
+  SERVING_MIN,
+  SERVING_STEP,
+} from '../lib/nutrition';
+import { CUISINES, MEAL_SLOTS, type Cuisine, type Diet, type Dish, type FoodLog, type MealSlot } from '../lib/types';
 import { uid } from '../lib/ids';
 import { validateCustomDish, type CustomDishInput, type DishField, type FieldErrors } from '../lib/validation';
 import { DayStrip } from '../components/DayStrip';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { EmptyState, Field, PageHeader, ProgressBar, Segmented, SectionTitle } from '../components/ui/primitives';
+import { EmptyState, Field, PageHeader, ProgressBar, Segmented, SectionTitle, Stepper } from '../components/ui/primitives';
 import { describedBy } from '../components/ui/aria';
 
 const PAGE = 24;
 
 type CuisineFilter = Cuisine | 'All' | 'Homemade';
+
+type RecipeBook = ReadonlyMap<string, Recipe>;
+
+/** The recipe text is a separate chunk: fetch it when the Food Planner opens. */
+function useRecipes(): RecipeBook | null {
+  const [book, setBook] = useState<RecipeBook | null>(null);
+  useEffect(() => {
+    let alive = true;
+    import('../lib/recipes')
+      .then((m) => {
+        if (alive) setBook(m.RECIPES);
+      })
+      .catch(() => {
+        /* offline and not cached: cards simply show no recipe */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return book;
+}
+
+const servingsLabel = (n: number) => `${formatServings(n)} serving${n === 1 ? '' : 's'}`;
 
 function VegMark({ veg }: { veg: boolean }) {
   return (
@@ -52,12 +89,17 @@ interface DishCardProps {
   dish: Dish;
   servings: number;
   onAdd: (d: Dish) => void;
+  onRecipe: (d: Dish) => void;
+  recipe: Recipe | undefined;
+  /** Recipes still loading (built-in dishes only). */
+  pending: boolean;
   slot: MealSlot;
   highlight?: boolean;
 }
 
-function DishCard({ dish, servings, onAdd, slot, highlight }: DishCardProps) {
+function DishCard({ dish, servings, onAdd, onRecipe, recipe, pending, slot, highlight }: DishCardProps) {
   const s = scaleDish(dish, servings);
+  const portion = servings === 1 ? dish.serving : `${formatServings(servings)} × ${dish.serving}`;
   return (
     <div
       className={`group flex min-w-0 flex-col gap-2 rounded-2xl border p-3 transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)] ${
@@ -69,12 +111,19 @@ function DishCard({ dish, servings, onAdd, slot, highlight }: DishCardProps) {
           <p className="truncate font-semibold text-ink" title={dish.name}>
             {dish.name}
           </p>
-          <p className="truncate text-xs text-ink-3">
-            {dish.cuisine} · {servings === 1 ? dish.serving : `${servings}× ${dish.serving}`}
-          </p>
+          <p className="truncate text-xs text-ink-3">{dish.cuisine}</p>
         </div>
         <VegMark veg={dish.veg} />
       </div>
+      <p className="flex min-h-5 min-w-0 items-center gap-1.5 text-[12.5px] text-ink-2">
+        <Scale size={13} className="shrink-0 text-ink-3" aria-hidden="true" />
+        <span className="sr-only">Quantity:</span>
+        <span className="truncate">
+          {recipe ? <b className="tnum font-semibold text-ink">{scaledQty(recipe.qty, servings)}</b> : pending ? <span className="text-ink-3">…</span> : null}
+          {recipe ? ' · ' : ''}
+          {portion}
+        </span>
+      </p>
       <div className="tnum flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] text-ink-2">
         <span>
           <b className="font-bold text-ink">{s.calories}</b> kcal
@@ -85,16 +134,85 @@ function DishCard({ dish, servings, onAdd, slot, highlight }: DishCardProps) {
         <span>{s.carbs}g C</span>
         <span>{s.fat}g F</span>
       </div>
-      <Button
-        variant="soft"
-        size="sm"
-        icon={<Plus size={15} strokeWidth={2.6} />}
-        onClick={() => onAdd(dish)}
-        className="mt-auto self-start"
-        aria-label={`Add to ${slot}: ${dish.name}`}
-      >
-        Add to {slot}
-      </Button>
+      <div className="mt-auto flex flex-wrap gap-1.5">
+        <Button variant="soft" size="sm" icon={<Plus size={15} strokeWidth={2.6} />} onClick={() => onAdd(dish)} aria-label={`Add ${formatServings(servings)}× to ${slot}: ${dish.name}`}>
+          Add to {slot}
+        </Button>
+        {recipe && (
+          <Button variant="ghost" size="sm" icon={<BookOpen size={15} />} onClick={() => onRecipe(dish)} aria-label={`Recipe for ${dish.name}`}>
+            Recipe
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface RecipeViewProps {
+  dish: Dish;
+  recipe: Recipe;
+  servings: number;
+  onServings: (n: number) => void;
+}
+
+function RecipeView({ dish, recipe, servings, onServings }: RecipeViewProps) {
+  const s = scaleDish(dish, servings);
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-3">
+        <VegMark veg={dish.veg} />
+        <span>{dish.cuisine}</span>
+        <span aria-hidden="true">·</span>
+        <span className="tnum">
+          {s.calories} kcal · {s.protein}g protein · {s.carbs}g carbs · {s.fat}g fat
+        </span>
+      </div>
+
+      <div className="grid gap-3 rounded-2xl bg-surface-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div className="min-w-0">
+          <p className="eyebrow">Quantity</p>
+          <p className="tnum mt-0.5 text-2xl font-extrabold tracking-tight text-ink">{scaledQty(recipe.qty, servings)}</p>
+          <p className="text-[13px] text-ink-3">
+            {servingsLabel(servings)} · one serving is {dish.serving} (about {recipe.qty})
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-ink-3">Servings</span>
+          <Stepper value={servings} onChange={onServings} min={SERVING_MIN} max={SERVING_MAX} step={SERVING_STEP} label="Servings" unit="×" format={formatServings} className="bg-surface" />
+        </div>
+      </div>
+
+      <section aria-labelledby="recipe-ing">
+        <h3 id="recipe-ing" className="mb-2 text-sm font-bold text-ink">
+          Ingredients <span className="font-medium text-ink-3">for {servingsLabel(servings)}</span>
+        </h3>
+        <ul className="divide-y divide-line rounded-2xl border border-line">
+          {recipe.ingredients.map((ing, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 text-ink-2">{ing.item}</span>
+              <span className="tnum shrink-0 text-right font-semibold text-ink">{scaleAmount(ing.amount, servings)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="recipe-steps">
+        <h3 id="recipe-steps" className="mb-2 text-sm font-bold text-ink">
+          Method
+        </h3>
+        <ol className="space-y-2.5">
+          {recipe.steps.map((step, i) => (
+            <li key={i} className="flex gap-3 text-sm leading-relaxed text-ink-2">
+              <span className="tnum grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent-text" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span className="min-w-0">{step}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <p className="text-xs text-ink-3">Simple home-style method. Quantities are estimates and scale with servings; cooking times are per pan, so allow a little longer for bigger batches.</p>
     </div>
   );
 }
@@ -267,22 +385,29 @@ export function Nutrition() {
   const [date, setDate] = useState(qDate && days.includes(qDate) ? qDate : today);
   const [q, setQ] = useState('');
   const [cuisine, setCuisine] = useState<CuisineFilter>('All');
-  const [vegOnly, setVegOnly] = useState(false);
+  const [diet, setDiet] = useState<Diet>('all');
   const [slot, setSlot] = useState<MealSlot>('Lunch');
   const [servings, setServings] = useState<number>(1);
   const [limit, setLimit] = useState(PAGE);
   const [dishOpen, setDishOpen] = useState(false);
   const [dishKey, setDishKey] = useState(0);
+  const [recipeDish, setRecipeDish] = useState<Dish | null>(null);
+  const [recipeOpen, setRecipeOpen] = useState(false);
+  const [recipeServ, setRecipeServ] = useState(1);
+  const recipes = useRecipes();
 
   const s = state.settings;
   const catalog = useMemo(() => [...state.customDishes, ...FOOD_CATALOG], [state.customDishes]);
-  const results = useMemo(() => searchDishes(catalog, { query: q, cuisine, vegOnly }), [catalog, q, cuisine, vegOnly]);
+  const results = useMemo(() => searchDishes(catalog, { query: q, cuisine, diet }), [catalog, q, cuisine, diet]);
   const visible = results.slice(0, limit);
+  const recipeOf = (d: Dish) => recipes?.get(d.id);
+  const isBuiltIn = (d: Dish) => d.cuisine !== 'Homemade';
+  const activeRecipe = recipeDish ? recipeOf(recipeDish) : undefined;
 
   const totals = dayNutrition(state.food, date);
   const activeMin = state.activities.filter((a) => a.date === date).reduce((sum, a) => sum + a.minutes, 0);
   const proteinTarget = proteinTargetG(s.weightKg, activeMin);
-  const plan = recoveryPicks(catalog, { activeMinutes: activeMin, proteinRemaining: proteinTarget - totals.protein, vegOnly, limit: 6 });
+  const plan = recoveryPicks(catalog, { activeMinutes: activeMin, proteinRemaining: proteinTarget - totals.protein, diet, limit: 6 });
   const logs = state.food.filter((f) => f.date === date).sort((a, b) => a.createdAt - b.createdAt);
   const foodDates = useMemo(() => new Set(state.food.map((f) => f.date)), [state.food]);
   const kcalLeft = s.calorieGoal - totals.calories;
@@ -311,11 +436,24 @@ export function Nutrition() {
     };
     dispatch({ type: 'food/add', log });
     toast({
-      message: `Added ${d.name} to ${toSlot} · ${scaled.calories} kcal`,
+      message: `Added ${serv === 1 ? '' : `${formatServings(serv)}× `}${d.name} to ${toSlot} · ${scaled.calories} kcal`,
       tone: 'success',
       actionLabel: 'Undo',
       onAction: () => dispatch({ type: 'food/remove', id: log.id }),
     });
+  };
+
+  /** Change the servings of a logged item; macros come from the dish when we still have it. */
+  const setLogServings = (log: FoodLog, serv: number) => {
+    const dish = log.dishId ? catalog.find((d) => d.id === log.dishId) : undefined;
+    const next = dish ? { ...log, servings: serv, ...scaleDish(dish, serv) } : rescaleLog(log, serv);
+    dispatch({ type: 'food/update', log: next });
+  };
+
+  const openRecipe = (d: Dish, serv: number) => {
+    setRecipeDish(d);
+    setRecipeServ(serv);
+    setRecipeOpen(true);
   };
 
   const removeLog = (log: FoodLog) => {
@@ -335,7 +473,7 @@ export function Nutrition() {
     <div className="animate-fade-up">
       <PageHeader
         title="Food Planner"
-        subtitle={`${FOOD_CATALOG.length}+ dishes across ${CUISINES.length} cuisines · workout-aware recovery picks`}
+        subtitle={`${FOOD_CATALOG.length} dishes across ${CUISINES.length} cuisines · quantities, simple recipes and workout-aware picks`}
         actions={
           <Button
             variant="secondary"
@@ -427,11 +565,21 @@ export function Nutrition() {
             </div>
           </div>
           {plan.picks.length === 0 ? (
-            <p className="text-sm text-ink-3">No matching picks — try turning off the veg filter.</p>
+            <p className="text-sm text-ink-3">No matching picks — try the “All” diet filter.</p>
           ) : (
             <div className="stagger grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-3">
               {plan.picks.map((d) => (
-                <DishCard key={d.id} dish={d} servings={1} slot={slot} onAdd={(x) => addDish(x, slot, 1)} highlight />
+                <DishCard
+                  key={d.id}
+                  dish={d}
+                  servings={1}
+                  slot={slot}
+                  recipe={recipeOf(d)}
+                  pending={!recipes && isBuiltIn(d)}
+                  onAdd={(x) => addDish(x, slot, 1)}
+                  onRecipe={(x) => openRecipe(x, 1)}
+                  highlight
+                />
               ))}
             </div>
           )}
@@ -453,13 +601,23 @@ export function Nutrition() {
                     </p>
                     <ul className="divide-y divide-line">
                       {items.map((l) => (
-                        <li key={l.id} className="flex items-center gap-2 py-1.5">
-                          <div className="min-w-0 flex-1">
+                        <li key={l.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
+                          <div className="min-w-[120px] flex-1">
                             <p className="truncate text-sm font-semibold text-ink">{l.name}</p>
                             <p className="tnum text-xs text-ink-3">
-                              {l.servings}× · {l.calories} kcal · {l.protein}g protein
+                              {l.calories} kcal · {l.protein}g protein
                             </p>
                           </div>
+                          <Stepper
+                            value={l.servings}
+                            onChange={(v) => setLogServings(l, v)}
+                            min={SERVING_MIN}
+                            max={SERVING_MAX}
+                            step={SERVING_STEP}
+                            unit="×"
+                            format={formatServings}
+                            label={`Servings of ${l.name}`}
+                          />
                           <button
                             type="button"
                             onClick={() => removeLog(l)}
@@ -495,7 +653,7 @@ export function Nutrition() {
                 setQ(e.target.value);
                 setLimit(PAGE);
               }}
-              placeholder="Search 350+ dishes… (paneer, hummus, tacos)"
+              placeholder={`Search ${FOOD_CATALOG.length} dishes… (paneer, hummus, tacos)`}
               className="input pr-11 pl-10"
               autoComplete="off"
             />
@@ -506,16 +664,17 @@ export function Nutrition() {
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Segmented
+            <Segmented<Diet>
               label="Diet filter"
-              value={vegOnly ? 'veg' : 'all'}
+              value={diet}
               onChange={(v) => {
-                setVegOnly(v === 'veg');
+                setDiet(v);
                 setLimit(PAGE);
               }}
               options={[
                 { value: 'all', label: 'All' },
-                { value: 'veg', label: <span className="inline-flex items-center gap-1"><Leaf size={14} aria-hidden="true" />Veg</span> },
+                { value: 'veg', label: <span className="inline-flex items-center gap-1"><Leaf size={14} aria-hidden="true" />Veg only</span> },
+                { value: 'nonveg', label: <span className="inline-flex items-center gap-1"><Drumstick size={14} aria-hidden="true" />Non-veg only</span> },
               ]}
             />
           </div>
@@ -545,12 +704,15 @@ export function Nutrition() {
           </div>
           <div className="flex min-w-0 items-center gap-2">
             <span className="pl-1 text-xs font-semibold text-ink-3">Servings</span>
-            <Segmented
-              size="sm"
-              label="Servings"
-              value={String(servings)}
-              onChange={(v) => setServings(Number(v))}
-              options={SERVING_OPTIONS.map((o) => ({ value: String(o), label: `${o}×` }))}
+            <Stepper
+              value={servings}
+              onChange={setServings}
+              min={SERVING_MIN}
+              max={SERVING_MAX}
+              step={SERVING_STEP}
+              unit="×"
+              format={formatServings}
+              label="Servings to add"
               className="bg-surface"
             />
           </div>
@@ -558,12 +720,21 @@ export function Nutrition() {
 
         {visible.length === 0 ? (
           <div className="mt-4">
-            <EmptyState icon={<Search size={22} />} title="No dishes found" body="Try another word, cuisine, or switch off Veg only. You can also add a custom dish." />
+            <EmptyState icon={<Search size={22} />} title="No dishes found" body="Try another word, another cuisine, or the “All” diet filter. You can also add a custom dish." />
           </div>
         ) : (
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {visible.map((d) => (
-              <DishCard key={d.id} dish={d} servings={servings} slot={slot} onAdd={(x) => addDish(x)} />
+              <DishCard
+                key={d.id}
+                dish={d}
+                servings={servings}
+                slot={slot}
+                recipe={recipeOf(d)}
+                pending={!recipes && isBuiltIn(d)}
+                onAdd={(x) => addDish(x)}
+                onRecipe={(x) => openRecipe(x, servings)}
+              />
             ))}
           </div>
         )}
@@ -575,6 +746,40 @@ export function Nutrition() {
           </div>
         )}
       </section>
+
+      <Modal
+        open={recipeOpen}
+        onClose={() => setRecipeOpen(false)}
+        title={recipeDish?.name ?? 'Recipe'}
+        description="Quantity, ingredients and a simple method"
+        icon={<BookOpen size={19} />}
+        size="lg"
+        footer={
+          recipeDish ? (
+            <>
+              <Button variant="ghost" onClick={() => setRecipeOpen(false)}>
+                Close
+              </Button>
+              <Button
+                variant="primary"
+                icon={<Plus size={16} strokeWidth={2.6} />}
+                onClick={() => {
+                  addDish(recipeDish, slot, recipeServ);
+                  setRecipeOpen(false);
+                }}
+              >
+                Add {formatServings(recipeServ)}× to {slot}
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {recipeDish && activeRecipe ? (
+          <RecipeView dish={recipeDish} recipe={activeRecipe} servings={recipeServ} onServings={setRecipeServ} />
+        ) : (
+          <p className="text-sm text-ink-3">This dish has no recipe yet.</p>
+        )}
+      </Modal>
 
       <Modal
         open={dishOpen}

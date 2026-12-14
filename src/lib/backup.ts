@@ -6,6 +6,9 @@
  */
 import { isValidISODate } from './dates';
 import {
+  CUSTOM_BREAK,
+  CUSTOM_FOCUS,
+  CUSTOM_MOVE,
   DEFAULT_MOVE_TIMER,
   DEFAULT_REMINDERS,
   DEFAULT_SETTINGS,
@@ -17,6 +20,7 @@ import { DEFAULT_SUBJECTS, STUDY_MODES } from './study';
 import {
   CUISINES,
   MEAL_SLOTS,
+  RINGTONE_IDS,
   type Activity,
   type AppState,
   type DayBalance,
@@ -121,6 +125,7 @@ function sanitizeSettings(raw: unknown, report: SanitizeReport): Settings {
   else reset('climate');
   if (s.theme === 'light' || s.theme === 'dark') out.theme = s.theme;
   if (typeof s.soundOn === 'boolean') out.soundOn = s.soundOn;
+  if ((RINGTONE_IDS as readonly unknown[]).includes(s.ringtone)) out.ringtone = s.ringtone as Settings['ringtone'];
   return out;
 }
 
@@ -304,6 +309,8 @@ function sanitizeStudyTimer(raw: unknown): StudyTimerState {
     accumulatedMs: isNum(raw.accumulatedMs, 0, 86_400_000) ? raw.accumulatedMs : 0,
     subject,
     cycles: isInt(raw.cycles, 0, 1000) ? raw.cycles : 0,
+    customFocusMin: isInt(raw.customFocusMin, CUSTOM_FOCUS.min, CUSTOM_FOCUS.max) ? raw.customFocusMin : DEFAULT_STUDY_TIMER.customFocusMin,
+    customBreakMin: isInt(raw.customBreakMin, CUSTOM_BREAK.min, CUSTOM_BREAK.max) ? raw.customBreakMin : DEFAULT_STUDY_TIMER.customBreakMin,
   };
 }
 
@@ -317,7 +324,7 @@ function sanitizeMoveTimer(raw: unknown): MoveTimerState {
     accumulatedMs: isNum(raw.accumulatedMs, 0, 86_400_000) ? raw.accumulatedMs : 0,
     label: cleanText(raw.label, 40) || DEFAULT_MOVE_TIMER.label,
     activity: activity?.ok ? activity.value : DEFAULT_MOVE_TIMER.activity,
-    targetMin: isInt(raw.targetMin, 1, 240) ? raw.targetMin : null,
+    targetMin: isInt(raw.targetMin, CUSTOM_MOVE.min, CUSTOM_MOVE.max) ? raw.targetMin : null,
     isBreak: raw.isBreak === true,
   };
 }

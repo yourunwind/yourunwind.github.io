@@ -28,8 +28,9 @@ import { CLIMATE_LABELS } from '../lib/hydration';
 import { GOAL_PRESETS, validateProfile, type FieldErrors, type ProfileField, type ProfileInput } from '../lib/validation';
 import type { AppState, Climate, Settings } from '../lib/types';
 import { Button } from '../components/ui/Button';
-import { Field, PageHeader, SectionTitle, Segmented, Toggle } from '../components/ui/primitives';
+import { Field, PageHeader, SectionTitle, Segmented } from '../components/ui/primitives';
 import { describedBy } from '../components/ui/aria';
+import { SoundControls } from '../components/SoundControls';
 
 const ORDER: ProfileField[] = ['name', 'weeklyGoal', 'sleepTarget', 'studyTarget', 'recoveryTarget', 'weightKg', 'calorieGoal', 'climate'];
 
@@ -408,11 +409,11 @@ function PreferencesCard() {
             ]}
           />
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="pref-sound" className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <Volume2 size={16} aria-hidden="true" /> Timer chime
-          </label>
-          <Toggle id="pref-sound" label="Timer chime" checked={state.settings.soundOn} onChange={(soundOn) => dispatch({ type: 'settings/update', patch: { soundOn } })} />
+        <div>
+          <p className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-ink">
+            <Volume2 size={16} aria-hidden="true" /> Timer &amp; reminder sound
+          </p>
+          <SoundControls />
         </div>
       </div>
     </section>

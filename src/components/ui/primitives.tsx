@@ -267,6 +267,92 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
+/* ---------------- Stepper ---------------- */
+
+interface StepperProps {
+  value: number;
+  onChange: (v: number) => void;
+  min: number;
+  max: number;
+  step?: number;
+  /** Accessible name, e.g. "Focus minutes". */
+  label: string;
+  id?: string;
+  /** Text after the number, e.g. "min" or "×". */
+  unit?: string;
+  /** Let the number be typed (whole numbers only). */
+  editable?: boolean;
+  disabled?: boolean;
+  className?: string;
+  /** How to show the value when not editable, e.g. 1.5 → "1½". */
+  format?: (v: number) => string;
+}
+
+const fmtStep = (v: number) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100));
+
+export function Stepper({ value, onChange, min, max, step = 1, label, id, unit, editable = false, disabled = false, className = '', format = fmtStep }: StepperProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const bump = (dir: 1 | -1) => onChange(clamp(Math.round((value + dir * step) * 100) / 100));
+  const commit = () => {
+    if (draft === null) return;
+    const n = Number(draft.trim());
+    if (/^\d+$/.test(draft.trim()) && Number.isFinite(n)) onChange(clamp(n));
+    setDraft(null);
+  };
+  const btn =
+    'grid h-11 w-11 shrink-0 place-items-center rounded-xl text-lg font-bold text-ink-2 transition hover:bg-surface hover:text-ink disabled:pointer-events-none disabled:opacity-35 sm:h-9 sm:w-9';
+  return (
+    <div className={`inline-flex items-center gap-0.5 rounded-2xl bg-surface-2 p-1 ${disabled ? 'opacity-60' : ''} ${className}`} role="group" aria-label={label}>
+      <button type="button" className={btn} onClick={() => bump(-1)} disabled={disabled || value <= min} aria-label={`Decrease ${label}`}>
+        −
+      </button>
+      {editable ? (
+        <span className="relative">
+          <input
+            id={id}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            disabled={disabled}
+            aria-label={label}
+            value={draft ?? fmtStep(value)}
+            onFocus={(e) => {
+              setDraft(fmtStep(value));
+              e.currentTarget.select();
+            }}
+            onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+                e.currentTarget.blur();
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                bump(1);
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                bump(-1);
+              }
+            }}
+            className={`tnum h-11 w-[72px] rounded-xl bg-surface text-center text-base font-bold text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent sm:h-9 ${unit ? 'pr-7' : ''}`}
+          />
+          {unit && <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs font-semibold text-ink-3">{unit}</span>}
+        </span>
+      ) : (
+        <span id={id} className="tnum min-w-[52px] text-center text-[15px] font-bold text-ink" aria-live="polite">
+          {format(value)}
+          {unit}
+        </span>
+      )}
+      <button type="button" className={btn} onClick={() => bump(1)} disabled={disabled || value >= max} aria-label={`Increase ${label}`}>
+        +
+      </button>
+    </div>
+  );
+}
+
 export function Toggle({ checked, onChange, label, id }: { checked: boolean; onChange: (v: boolean) => void; label: string; id?: string }) {
   return (
     <button

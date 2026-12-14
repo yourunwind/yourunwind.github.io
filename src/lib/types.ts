@@ -46,6 +46,9 @@ export type ActivityDraft = Omit<Activity, 'id' | 'createdAt'>;
 export type Climate = 'temperate' | 'warm' | 'hot';
 export type Theme = 'light' | 'dark';
 
+export const RINGTONE_IDS = ['chime', 'alarm', 'marimba'] as const;
+export type Ringtone = (typeof RINGTONE_IDS)[number];
+
 export interface Settings {
   name: string;
   weeklyGoal: number;
@@ -57,6 +60,8 @@ export interface Settings {
   climate: Climate;
   theme: Theme;
   soundOn: boolean;
+  /** Sound played when a timer ends or a reminder fires. */
+  ringtone: Ringtone;
 }
 
 export interface DayBalance {
@@ -125,7 +130,10 @@ export interface FoodLog {
   createdAt: number;
 }
 
-export type StudyMode = 'pomodoro' | 'exam' | 'deep' | 'stopwatch';
+export type StudyMode = 'pomodoro' | 'exam' | 'deep' | 'custom' | 'stopwatch';
+
+/** Diet filter for the dish catalog. */
+export type Diet = 'all' | 'veg' | 'nonveg';
 
 export interface StudySession {
   id: string;
@@ -151,6 +159,10 @@ export interface StudyTimerState {
   accumulatedMs: number;
   subject: string;
   cycles: number;
+  /** Focus length for the Custom mode, 1–240 min. */
+  customFocusMin: number;
+  /** Break length for the Custom mode, 0–60 min (0 = no break). */
+  customBreakMin: number;
 }
 
 export interface MoveTimerState {

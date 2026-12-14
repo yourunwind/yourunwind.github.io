@@ -1,7 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  BellOff,
-  BellRing,
   BookOpen,
   Check,
   Coffee,
@@ -17,18 +15,21 @@ import {
 } from 'lucide-react';
 import { useApp, useUI } from '../state/context';
 import { useNow } from '../hooks/useClock';
-import { DEFAULT_SUBJECTS, STUDY_MODES, elapsedMs, formatClock, phaseDurationMs, studySummary } from '../lib/study';
-import { MOVE_PRESETS, movePresetTimer } from '../lib/defaults';
+import { DEFAULT_SUBJECTS, STUDY_MODES, elapsedMs, formatClock, modeBlurb, phaseDurationMs, studySummary } from '../lib/study';
+import { CUSTOM_BREAK, CUSTOM_FOCUS, MOVE_PRESETS, movePresetTimer } from '../lib/defaults';
 import { cleanText, validateStudyLog, validateSubject, type FieldErrors } from '../lib/validation';
 import { formatShort, relativeLabel, weekdayShort } from '../lib/dates';
 import { uid } from '../lib/ids';
 import type { StudyMode, StudySession, StudyTimerState } from '../lib/types';
 import { DateField } from '../components/DateField';
 import { Button } from '../components/ui/Button';
-import { EmptyState, Field, FieldError, PageHeader, Ring, Segmented, SectionTitle, Toggle } from '../components/ui/primitives';
+import { EmptyState, Field, FieldError, PageHeader, Ring, Segmented, SectionTitle, Stepper } from '../components/ui/primitives';
 import { describedBy } from '../components/ui/aria';
+import { SoundControls } from '../components/SoundControls';
 
-const MODE_ORDER: StudyMode[] = ['pomodoro', 'exam', 'deep', 'stopwatch'];
+const MODE_ORDER: StudyMode[] = ['pomodoro', 'exam', 'deep', 'custom', 'stopwatch'];
+const FOCUS_QUICK = [15, 20, 30, 40, 60, 90, 120];
+const BREAK_QUICK = [0, 5, 10, 15, 20];
 
 function TimerCard() {
   const { state, dispatch, today } = useApp();
@@ -41,7 +42,7 @@ function TimerCard() {
   const set = (patch: Partial<StudyTimerState>) => dispatch({ type: 'studyTimer/set', timer: { ...t, ...patch } });
   const elapsed = elapsedMs(t, now);
   const isStopwatch = t.mode === 'stopwatch';
-  const duration = isStopwatch ? 0 : phaseDurationMs(t.mode, t.phase);
+  const duration = isStopwatch ? 0 : phaseDurationMs(t, t.phase);
   const remaining = isStopwatch ? elapsed : Math.max(0, duration - elapsed);
   const progress = isStopwatch ? (elapsed % 3_600_000) / 3_600_000 : duration > 0 ? elapsed / duration : 0;
   const pristine = !t.running && t.accumulatedMs === 0;
@@ -135,15 +136,11 @@ function TimerCard() {
         <h2 id="focus-title" className="text-lg font-bold tracking-tight text-ink">
           Focus timer
         </h2>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-ink-3">{state.settings.soundOn ? <BellRing size={15} aria-hidden="true" /> : <BellOff size={15} aria-hidden="true" />}</span>
-          <Toggle
-            label="Chime when a phase ends"
-            checked={state.settings.soundOn}
-            onChange={(soundOn) => dispatch({ type: 'settings/update', patch: { soundOn } })}
-          />
-          <span className="text-xs font-semibold text-ink-2">Chime</span>
-        </div>
+        {t.running && (
+          <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-xs font-bold text-accent-text">
+            <span className="live-dot" aria-hidden="true" /> Live
+          </span>
+        )}
       </div>
 
       <div className="relative mt-3">
@@ -154,8 +151,82 @@ function TimerCard() {
           options={MODE_ORDER.map((m) => ({ value: m, label: STUDY_MODES[m].label }))}
           className="w-full sm:w-auto"
         />
-        <p className="mt-1.5 text-xs text-ink-3">{STUDY_MODES[t.mode].blurb}</p>
+        <p className="mt-1.5 text-xs text-ink-3">{modeBlurb(t)}</p>
       </div>
+
+      {t.mode === 'custom' && (
+        <div className="animate-fade-in relative mt-3 rounded-2xl border border-line p-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <label htmlFor="custom-focus" className="mb-1.5 block text-sm font-semibold text-ink">
+                Focus length
+              </label>
+              <Stepper
+                id="custom-focus"
+                label="Focus minutes"
+                unit="min"
+                editable
+                value={t.customFocusMin}
+                min={CUSTOM_FOCUS.min}
+                max={CUSTOM_FOCUS.max}
+                step={5}
+                disabled={!pristine || t.phase === 'break'}
+                onChange={(v) => set({ customFocusMin: v })}
+              />
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Focus length presets">
+                {FOCUS_QUICK.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className="chip px-3 text-xs"
+                    aria-pressed={t.customFocusMin === m}
+                    disabled={!pristine || t.phase === 'break'}
+                    onClick={() => set({ customFocusMin: m })}
+                  >
+                    {m < 60 ? `${m}m` : `${m / 60}h`}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="custom-break" className="mb-1.5 block text-sm font-semibold text-ink">
+                Break length
+              </label>
+              <Stepper
+                id="custom-break"
+                label="Break minutes"
+                unit="min"
+                editable
+                value={t.customBreakMin}
+                min={CUSTOM_BREAK.min}
+                max={CUSTOM_BREAK.max}
+                step={5}
+                disabled={!pristine || t.phase === 'break'}
+                onChange={(v) => set({ customBreakMin: v })}
+              />
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Break length presets">
+                {BREAK_QUICK.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className="chip px-3 text-xs"
+                    aria-pressed={t.customBreakMin === m}
+                    disabled={!pristine || t.phase === 'break'}
+                    onClick={() => set({ customBreakMin: m })}
+                  >
+                    {m === 0 ? 'No break' : `${m}m`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-ink-3">
+            {pristine && t.phase === 'focus'
+              ? `Type any length: focus ${CUSTOM_FOCUS.min}–${CUSTOM_FOCUS.max} min, break ${CUSTOM_BREAK.min}–${CUSTOM_BREAK.max} min.`
+              : 'Reset the timer to change the lengths.'}
+          </p>
+        </div>
+      )}
 
       <div className="relative mt-5 flex flex-col items-center gap-5 md:flex-row md:items-center md:gap-8">
         <Ring
@@ -245,10 +316,12 @@ function TimerCard() {
             {subjectError && <FieldError id="custom-subject-error">{subjectError}</FieldError>}
           </div>
 
+          <SoundControls className="mt-4" />
+
           <button
             type="button"
             onClick={stretch}
-            className="group mt-4 flex w-full items-center gap-3 rounded-2xl border border-line bg-surface-2/70 px-3 py-2.5 text-left transition hover:border-line-strong hover:bg-surface-2"
+            className="group mt-3 flex w-full items-center gap-3 rounded-2xl border border-line bg-surface-2/70 px-3 py-2.5 text-left transition hover:border-line-strong hover:bg-surface-2"
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--effort)_16%,transparent)] text-effort">
               <StretchHorizontal size={19} aria-hidden="true" />

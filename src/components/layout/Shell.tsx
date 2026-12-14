@@ -1,8 +1,25 @@
-import { useState, type ReactNode } from 'react';
-import { Bell, CloudUpload, Ellipsis, Flame, Moon, Plus, Smartphone, Sun, Zap } from 'lucide-react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  Bell,
+  CloudUpload,
+  Droplets,
+  Ellipsis,
+  Flame,
+  Footprints,
+  GraduationCap,
+  Moon,
+  PersonStanding,
+  Plus,
+  Smartphone,
+  Sun,
+  Timer as TimerIcon,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
 import { useApp, useUI, type Route } from '../../state/context';
 import { useNow } from '../../hooks/useClock';
-import { elapsedMs, formatClock } from '../../lib/study';
+import { elapsedMs, formatClock, phaseDurationMs } from '../../lib/study';
+import { getReminderDue, nextReminder, REMINDER_LABELS, subscribeReminderDue, type ReminderKey } from '../../lib/reminderClock';
 import { currentStreak } from '../../lib/metrics';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -25,28 +42,140 @@ function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** Movement Timer: counts down to its target if it has one, otherwise counts up. */
 function useTimerDisplay() {
   const { state } = useApp();
   const t = state.moveTimer;
   const now = useNow(t.running, 1000);
   const ms = elapsedMs(t, now);
-  return { active: t.running || ms > 0, running: t.running, text: formatClock(ms), label: t.label };
+  const target = t.targetMin ? t.targetMin * 60_000 : null;
+  const countdown = target !== null && ms < target;
+  return {
+    active: t.running || ms > 0,
+    running: t.running,
+    text: formatClock(countdown ? target - ms : ms),
+    countdown,
+    label: t.label,
+  };
 }
 
-function TimerPill({ className = '' }: { className?: string }) {
-  const { navigate } = useUI();
-  const { active, running, text, label } = useTimerDisplay();
-  if (!active) return null;
+/** Study timer: time left in the current phase (elapsed for the stopwatch). */
+function useStudyDisplay() {
+  const { state } = useApp();
+  const t = state.studyTimer;
+  const now = useNow(t.running, 1000);
+  const elapsed = elapsedMs(t, now);
+  const stopwatch = t.mode === 'stopwatch';
+  const ms = stopwatch ? elapsed : Math.max(0, phaseDurationMs(t, t.phase) - elapsed);
+  return {
+    active: t.running || t.accumulatedMs > 0,
+    running: t.running,
+    text: formatClock(ms),
+    phase: t.phase === 'break' ? 'Break' : 'Focus',
+    stopwatch,
+    subject: t.subject,
+  };
+}
+
+const REMINDER_ICONS: Record<ReminderKey, LucideIcon> = {
+  hydration: Droplets,
+  movement: Footprints,
+  posture: PersonStanding,
+  sleep: Moon,
+};
+
+/** Countdown to the next reminder that is switched on. */
+function useReminderCountdown() {
+  const due = useSyncExternalStore(subscribeReminderDue, getReminderDue);
+  const next = nextReminder(due);
+  const now = useNow(next !== null, 1000);
+  if (!next) return null;
+  return { key: next.key, label: REMINDER_LABELS[next.key], text: formatClock(Math.max(0, next.at - now)) };
+}
+
+const pillClass =
+  'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink transition hover:border-line-strong sm:h-9';
+
+/**
+ * Live countdowns shown in the header on every page: study timer, movement
+ * timer and the next reminder. `max` limits how many fit (1 on phones).
+ */
+function StatusPills({ max = 3 }: { max?: number }) {
+  const { navigate, openModal } = useUI();
+  const study = useStudyDisplay();
+  const move = useTimerDisplay();
+  const reminder = useReminderCountdown();
+
+  const items: { key: string; rank: number; node: ReactNode }[] = [];
+  if (study.active) {
+    items.push({
+      key: 'study',
+      rank: study.running ? 0 : 2,
+      node: (
+        <button
+          type="button"
+          onClick={() => navigate('/study')}
+          className={pillClass}
+          aria-label={`Study timer ${study.running ? 'running' : 'paused'}: ${study.phase.toLowerCase()} ${study.text} ${study.stopwatch ? 'elapsed' : 'left'}. Open Study Zone.`}
+          title={`${study.phase} · ${study.subject}`}
+        >
+          <span className={`h-2 w-2 rounded-full ${study.running ? 'live-dot bg-sleep' : 'bg-ink-3'}`} aria-hidden="true" />
+          <GraduationCap size={15} className="text-ink-2" aria-hidden="true" />
+          <span className="tnum">{study.text}</span>
+        </button>
+      ),
+    });
+  }
+  if (move.active) {
+    items.push({
+      key: 'move',
+      rank: move.running ? 1 : 3,
+      node: (
+        <button
+          type="button"
+          onClick={() => navigate('/timer')}
+          className={pillClass}
+          aria-label={`${move.label} timer ${move.running ? 'running' : 'paused'}: ${move.text} ${move.countdown ? 'left' : 'elapsed'}. Open Movement Timer.`}
+          title={move.label}
+        >
+          <span className={`h-2 w-2 rounded-full ${move.running ? 'live-dot bg-danger' : 'bg-ink-3'}`} aria-hidden="true" />
+          <TimerIcon size={15} className="text-ink-2" aria-hidden="true" />
+          <span className="tnum">{move.text}</span>
+        </button>
+      ),
+    });
+  }
+  if (reminder) {
+    const Icon = REMINDER_ICONS[reminder.key];
+    items.push({
+      key: 'reminder',
+      rank: 4,
+      node: (
+        <button
+          type="button"
+          onClick={() => openModal('reminders')}
+          className={pillClass}
+          aria-label={`Next reminder: ${reminder.label} in ${reminder.text}. Open reminders.`}
+          title={`Next: ${reminder.label}`}
+        >
+          <Icon size={15} className="text-accent-text" aria-hidden="true" />
+          <span className="tnum">{reminder.text}</span>
+        </button>
+      ),
+    });
+  }
+  if (!items.length) return null;
   return (
-    <button
-      type="button"
-      onClick={() => navigate('/timer')}
-      className={`inline-flex h-11 items-center gap-2 rounded-full border sm:h-9 border-line bg-surface px-3 text-[13px] font-semibold text-ink transition hover:border-line-strong ${className}`}
-      aria-label={`${label} timer ${running ? 'running' : 'paused'} at ${text}. Open Movement Timer.`}
-    >
-      <span className={`h-2 w-2 rounded-full ${running ? 'live-dot bg-danger' : 'bg-ink-3'}`} aria-hidden="true" />
-      <span className="tnum">{text}</span>
-    </button>
+    <div className="flex min-w-0 items-center gap-1.5">
+      {items
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, max)
+        .map((i) => (
+          <span key={i.key} className="contents">
+            {i.node}
+          </span>
+        ))}
+    </div>
   );
 }
 
@@ -72,6 +201,7 @@ function Sidebar({ route }: { route: Route }) {
   const { state, today } = useApp();
   const { navigate } = useUI();
   const timer = useTimerDisplay();
+  const study = useStudyDisplay();
   const streak = currentStreak(state.activities, today);
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-line bg-surface/80 px-4 py-5 backdrop-blur-xl lg:flex">
@@ -102,6 +232,12 @@ function Sidebar({ route }: { route: Route }) {
                     <span className="tnum flex items-center gap-1.5 text-xs text-ink-2">
                       <span className={`h-1.5 w-1.5 rounded-full ${timer.running ? 'live-dot bg-danger' : 'bg-ink-3'}`} />
                       {timer.text}
+                    </span>
+                  )}
+                  {item.route === '/study' && study.active && (
+                    <span className="tnum flex items-center gap-1.5 text-xs text-ink-2">
+                      <span className={`h-1.5 w-1.5 rounded-full ${study.running ? 'live-dot bg-sleep' : 'bg-ink-3'}`} />
+                      {study.text}
                     </span>
                   )}
                 </a>
@@ -139,7 +275,9 @@ function DesktopHeader({ route }: { route: Route }) {
         <span className="text-ink-2">{item.label}</span> <span className="mx-1.5">·</span> {item.description}
       </p>
       <div className="flex items-center gap-1.5">
-        <TimerPill className="mr-1" />
+        <span className="mr-1">
+          <StatusPills />
+        </span>
         <button
           type="button"
           onClick={() => openModal('reminders')}
@@ -166,7 +304,7 @@ function MobileTopBar() {
         <Logo compact />
       </a>
       <div className="flex min-w-0 items-center gap-1">
-        <TimerPill />
+        <StatusPills max={1} />
         <ThemeButton />
         <Button variant="primary" size="md" className="px-3.5" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openLog()}>
           Log
@@ -178,6 +316,7 @@ function MobileTopBar() {
 
 function BottomNav({ route, onMore }: { route: Route; onMore: () => void }) {
   const timer = useTimerDisplay();
+  const study = useStudyDisplay();
   const inMore = !MOBILE_PRIMARY.includes(route);
   return (
     <nav
@@ -202,6 +341,9 @@ function BottomNav({ route, onMore }: { route: Route; onMore: () => void }) {
                   <Icon size={21} strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
                   {r === '/timer' && timer.running && (
                     <span className="live-dot absolute top-0.5 right-3 h-2 w-2 rounded-full bg-danger" aria-hidden="true" />
+                  )}
+                  {r === '/study' && study.running && (
+                    <span className="live-dot absolute top-0.5 right-3 h-2 w-2 rounded-full bg-sleep" aria-hidden="true" />
                   )}
                 </span>
                 <span className={active ? 'text-ink' : 'text-ink-3'}>{item.short}</span>

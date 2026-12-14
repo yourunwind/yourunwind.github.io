@@ -206,6 +206,9 @@
   .chip[data-active='true'] {
     @apply border-transparent bg-ink text-surface;
   }
+  .chip:disabled {
+    @apply pointer-events-none opacity-45;
+  }
   .sr-only-focusable:not(:focus) {
     @apply sr-only;
   }

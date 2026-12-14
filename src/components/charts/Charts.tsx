@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronRight, Zap } from 'lucide-react';
 import { formatDayMonth, formatShort, weekdayShort } from '../../lib/dates';
 import type { DayMinutes, TypeBreakdown, WeekBucket } from '../../lib/metrics';
+import { cadenceScale, formatTick } from '../../lib/chartScale';
 import { ActivityIcon } from '../ActivityIcon';
+import { Segmented } from '../ui/primitives';
 
 /** Round an axis maximum up to a clean number. */
 function niceMax(v: number): number {
@@ -64,37 +67,59 @@ export function TypeBreakdownChart({ data, onSelect }: { data: TypeBreakdown[]; 
 /* Last 7 days cadence — columns vs daily target pace                  */
 /* ------------------------------------------------------------------ */
 
+/** Height (as % of the plot) a clipped outlier bar is drawn to in zoom mode. */
+const CLIP_PCT = 90;
+
 export function CadenceChart({ data, pace, today }: { data: DayMinutes[]; pace: number; today: string }) {
-  const top = niceMax(Math.max(pace * 1.2, ...data.map((d) => d.minutes), 30));
-  const ticks = [0, top / 2, top];
+  const [zoom, setZoom] = useState(false);
+  const minutes = data.map((d) => d.minutes);
+  const scale = cadenceScale(minutes, pace, zoom ? 'zoom' : 'fit');
+  const { top, ticks, step } = scale;
+  const zoomed = zoom && scale.hasOutlier;
   const pacePct = Math.min(100, (pace / top) * 100);
-  const maxVal = Math.max(...data.map((d) => d.minutes));
+  const maxVal = Math.max(...minutes);
   return (
     <figure className="m-0">
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-[3px] bg-accent" aria-hidden="true" /> Met daily pace
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-[3px] bg-accent/45" aria-hidden="true" /> Below pace
-        </span>
-        <span className="flex items-center gap-1.5">
-          <svg width="18" height="4" aria-hidden="true">
-            <line x1="0" y1="2" x2="18" y2="2" stroke="var(--ink-3)" strokeWidth="1.5" strokeDasharray="5 3" />
-          </svg>
-          Target pace
-        </span>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-[3px] bg-accent" aria-hidden="true" /> Met pace
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-[3px] bg-accent/45" aria-hidden="true" /> Below pace
+          </span>
+          <span className="flex items-center gap-1.5">
+            <svg width="18" height="4" aria-hidden="true">
+              <line x1="0" y1="2" x2="18" y2="2" stroke="var(--ink-3)" strokeWidth="1.5" strokeDasharray="5 3" />
+            </svg>
+            <span>
+              Pace <b className="tnum font-semibold text-ink-2">{pace} min/day</b>
+            </span>
+          </span>
+        </div>
+        {scale.hasOutlier && (
+          <Segmented<'fit' | 'zoom'>
+            size="sm"
+            label="Chart scale"
+            value={zoom ? 'zoom' : 'fit'}
+            onChange={(v) => setZoom(v === 'zoom')}
+            options={[
+              { value: 'fit', label: 'Fit all' },
+              { value: 'zoom', label: 'Zoom in' },
+            ]}
+          />
+        )}
       </div>
       <div className="relative flex h-[190px] gap-2 pl-9 sm:h-[210px]">
-        {/* Y axis & gridlines */}
+        {/* Y axis & gridlines — the scale grows with the biggest day, with headroom for its label */}
         {ticks.map((t) => (
           <div
             key={t}
-            className="pointer-events-none absolute right-0 left-9 border-t border-grid"
+            className={`pointer-events-none absolute right-0 left-9 border-t ${t === 0 ? 'border-line-strong' : 'border-grid'}`}
             style={{ bottom: `${(t / top) * 100}%` }}
             aria-hidden="true"
           >
-            <span className="tnum absolute -top-2 -left-9 w-7 text-right text-[10.5px] text-ink-3">{Math.round(t)}</span>
+            <span className="tnum absolute -top-2 -left-9 w-7 text-right text-[10.5px] text-ink-3">{formatTick(t, step)}</span>
           </div>
         ))}
         {/* Pace reference line */}
@@ -102,16 +127,13 @@ export function CadenceChart({ data, pace, today }: { data: DayMinutes[]; pace: 
           className="pointer-events-none absolute right-0 left-9 z-10 border-t-[1.5px] border-dashed border-ink-3/80"
           style={{ bottom: `${pacePct}%` }}
           aria-hidden="true"
-        >
-          <span className="tnum absolute -top-[22px] right-0 rounded-md bg-surface px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-2">
-            Pace {pace} min/day
-          </span>
-        </div>
+        />
         {data.map((d, i) => {
-          const h = (d.minutes / top) * 100;
+          const clipped = zoomed && d.minutes > top;
+          const h = clipped ? CLIP_PCT : (d.minutes / top) * 100;
           const met = d.minutes >= pace && d.minutes > 0;
           const isToday = d.date === today;
-          const showLabel = d.minutes > 0 && (isToday || d.minutes === maxVal);
+          const showLabel = d.minutes > 0 && (isToday || d.minutes === maxVal || clipped);
           return (
             <div key={d.date} className="relative flex h-full flex-1 flex-col items-center justify-end">
               <button
@@ -130,7 +152,7 @@ export function CadenceChart({ data, pace, today }: { data: DayMinutes[]; pace: 
                 </span>
                 {showLabel && (
                   <span
-                    className="tnum pointer-events-none absolute text-[11px] font-bold text-ink transition-opacity group-hover:opacity-0"
+                    className="tnum pointer-events-none absolute z-10 text-[11px] font-bold text-ink transition-opacity group-hover:opacity-0"
                     style={{ bottom: `calc(${h}% + 4px)` }}
                     aria-hidden="true"
                   >
@@ -138,9 +160,17 @@ export function CadenceChart({ data, pace, today }: { data: DayMinutes[]; pace: 
                   </span>
                 )}
                 <span
-                  className={`block w-full max-w-[24px] rounded-t-[5px] transition-[height,opacity] duration-700 ease-[var(--ease-out-expo)] group-hover:brightness-110 ${met ? 'bg-accent' : 'bg-accent/45'}`}
+                  className={`relative block w-full max-w-[24px] rounded-t-[5px] transition-[height,opacity] duration-700 ease-[var(--ease-out-expo)] group-hover:brightness-110 ${met ? 'bg-accent' : 'bg-accent/45'}`}
                   style={{ height: `${d.minutes > 0 ? Math.max(h, 1.5) : 0}%`, transitionDelay: `${i * 40}ms` }}
-                />
+                >
+                  {clipped && (
+                    // Axis-break marks: this bar is taller than the zoomed scale.
+                    <span className="absolute inset-x-[-2px] top-[18%] flex flex-col gap-[3px]" aria-hidden="true">
+                      <span className="block h-[3px] -skew-y-12 bg-surface" />
+                      <span className="block h-[3px] -skew-y-12 bg-surface" />
+                    </span>
+                  )}
+                </span>
               </button>
             </div>
           );
@@ -157,7 +187,9 @@ export function CadenceChart({ data, pace, today }: { data: DayMinutes[]; pace: 
         ))}
       </div>
       <table className="sr-only">
-        <caption>Active minutes per day for the last 7 days, daily target pace {pace} minutes</caption>
+        <caption>
+          Active minutes per day for the last 7 days, daily target pace {pace} minutes. Axis 0 to {top} minutes{zoomed ? ', zoomed: bars above the axis are clipped' : ''}.
+        </caption>
         <thead>
           <tr>
             <th scope="col">Day</th>

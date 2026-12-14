@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: Settings = {
   climate: 'temperate',
   theme: 'light',
   soundOn: true,
+  ringtone: 'chime',
 };
 
 export const DEFAULT_STUDY_TIMER: StudyTimerState = {
@@ -21,7 +22,14 @@ export const DEFAULT_STUDY_TIMER: StudyTimerState = {
   accumulatedMs: 0,
   subject: 'Math',
   cycles: 0,
+  customFocusMin: 30,
+  customBreakMin: 5,
 };
+
+/** Limits for the custom study timer and custom movement target. */
+export const CUSTOM_FOCUS = { min: 1, max: 240 } as const;
+export const CUSTOM_BREAK = { min: 0, max: 60 } as const;
+export const CUSTOM_MOVE = { min: 1, max: 240 } as const;
 
 export const DEFAULT_MOVE_TIMER: MoveTimerState = {
   running: false,

@@ -13,34 +13,6 @@ export function downloadText(filename: string, text: string, mime = 'text/plain'
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-let audioCtx: AudioContext | null = null;
-
-/** A soft two-note chime generated with WebAudio (no audio files needed). */
-export function playChime(): void {
-  try {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
-    audioCtx = audioCtx ?? new Ctor();
-    const ctx = audioCtx;
-    const now = ctx.currentTime;
-    [660, 880].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const t = now + i * 0.18;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.65);
-    });
-  } catch {
-    /* sound is optional */
-  }
-}
-
 export function notificationsSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window;
 }

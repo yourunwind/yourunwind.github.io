@@ -25,7 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { route: '/history', label: 'Activity History', short: 'History', icon: History, description: 'Search, filter, edit & export' },
   { route: '/timer', label: 'Movement Timer', short: 'Timer', icon: Timer, description: 'Stopwatch & study-break presets' },
   { route: '/study', label: 'Study Zone', short: 'Study', icon: GraduationCap, description: 'Focus timer, tasks & sessions' },
-  { route: '/nutrition', label: 'Food & Recovery', short: 'Food', icon: UtensilsCrossed, description: '380+ dishes & protein picks' },
+  { route: '/nutrition', label: 'Food & Recovery', short: 'Food', icon: UtensilsCrossed, description: '380+ dishes with recipes' },
   { route: '/hydration', label: 'Hydration', short: 'Water', icon: Droplets, description: 'Personal water goal & logger' },
   { route: '/balance', label: 'Sleep & Balance', short: 'Balance', icon: BedDouble, description: 'Sleep, study & recovery' },
   { route: '/milestones', label: 'Milestones', short: 'Badges', icon: Award, description: 'Tiers, credits & badges' },

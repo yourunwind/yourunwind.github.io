@@ -27,6 +27,7 @@ export type Action =
   | { type: 'water/remove'; id: string }
   | { type: 'food/add'; log: FoodLog }
   | { type: 'food/remove'; id: string }
+  | { type: 'food/update'; log: FoodLog }
   | { type: 'dish/add'; dish: Dish }
   | { type: 'study/add'; session: StudySession }
   | { type: 'study/remove'; id: string }
@@ -67,6 +68,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, food: [...state.food, action.log] };
     case 'food/remove':
       return { ...state, food: state.food.filter((f) => f.id !== action.id) };
+    case 'food/update':
+      return { ...state, food: state.food.map((f) => (f.id === action.log.id ? action.log : f)) };
     case 'dish/add':
       return { ...state, customDishes: [...state.customDishes, action.dish] };
     case 'study/add': {

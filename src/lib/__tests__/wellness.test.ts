@@ -38,19 +38,22 @@ describe('food catalog', () => {
     for (const id of ['in-poha', 'md-chickpea-and-feta-quinoa-bowl', 'am-greek-yogurt-parfait']) expect(dishById(id), id).toBeDefined();
   });
   it('search filters by text, cuisine and veg', () => {
-    const paneer = searchDishes(FOOD_CATALOG, { query: 'paneer', cuisine: 'All', vegOnly: true });
+    const paneer = searchDishes(FOOD_CATALOG, { query: 'paneer', cuisine: 'All', diet: 'veg' });
     expect(paneer.length).toBeGreaterThan(0);
     expect(paneer.every((d) => d.veg && d.name.toLowerCase().includes('paneer'))).toBe(true);
-    const asian = searchDishes(FOOD_CATALOG, { query: '', cuisine: 'Asian', vegOnly: false });
+    const asian = searchDishes(FOOD_CATALOG, { query: '', cuisine: 'Asian', diet: 'all' });
     expect(asian.every((d) => d.cuisine === 'Asian')).toBe(true);
   });
 });
 
 describe('nutrition maths', () => {
-  it('scales servings 0.5×–2×', () => {
+  it('scales servings 0.5×–4× in half steps', () => {
     expect(scaleDish({ calories: 301, protein: 10.3, carbs: 40, fat: 9 }, 0.5)).toEqual({ calories: 151, protein: 5.2, carbs: 20, fat: 4.5 });
     expect(isValidServing(1.5)).toBe(true);
-    expect(isValidServing(3)).toBe(false);
+    expect(isValidServing(3)).toBe(true);
+    expect(isValidServing(4)).toBe(true);
+    expect(isValidServing(0.75)).toBe(false);
+    expect(isValidServing(5)).toBe(false);
   });
   it('protein target rises with activity', () => {
     expect(proteinTargetG(55, 0)).toBe(55);
@@ -66,12 +69,15 @@ describe('nutrition maths', () => {
     expect(dayNutrition(logs, TODAY)).toEqual({ calories: 700, protein: 30.5, carbs: 80, fat: 15, items: 2 });
   });
   it('post-workout recovery picks are protein-dense, respect veg and are deterministic', () => {
-    const plan = recoveryPicks(FOOD_CATALOG, { activeMinutes: 60, proteinRemaining: 40, vegOnly: true });
+    const plan = recoveryPicks(FOOD_CATALOG, { activeMinutes: 60, proteinRemaining: 40, diet: 'veg' });
     expect(plan.headline).toBe('Post-Workout Fast Recovery Picks');
     expect(plan.picks).toHaveLength(6);
     expect(plan.picks.every((d) => d.veg && d.protein >= 12 && d.calories <= 750)).toBe(true);
-    expect(recoveryPicks(FOOD_CATALOG, { activeMinutes: 60, proteinRemaining: 40, vegOnly: true }).picks.map((d) => d.id)).toEqual(plan.picks.map((d) => d.id));
-    expect(recoveryPicks(FOOD_CATALOG, { activeMinutes: 0, proteinRemaining: 0, vegOnly: false }).headline).toBe('Rest-day fuel');
+    expect(recoveryPicks(FOOD_CATALOG, { activeMinutes: 60, proteinRemaining: 40, diet: 'veg' }).picks.map((d) => d.id)).toEqual(plan.picks.map((d) => d.id));
+    expect(recoveryPicks(FOOD_CATALOG, { activeMinutes: 0, proteinRemaining: 0, diet: 'all' }).headline).toBe('Rest-day fuel');
+    const meat = recoveryPicks(FOOD_CATALOG, { activeMinutes: 60, proteinRemaining: 40, diet: 'nonveg' });
+    expect(meat.picks.length).toBeGreaterThan(0);
+    expect(meat.picks.every((d) => !d.veg)).toBe(true);
   });
 });
 

@@ -3,8 +3,9 @@ import { reducer } from './state/reducer';
 import { loadState, saveState, STORAGE_KEY } from './state/storage';
 import { AppContext, ROUTES, UIContext, type ActivityPrefill, type ModalKind, type Route, type ToastInput, type UICtx } from './state/context';
 import { useToday } from './hooks/useClock';
-import { useReminderEngine, useStudyEngine } from './hooks/useEngines';
+import { useMoveAlarmEngine, useReminderEngine, useStudyEngine } from './hooks/useEngines';
 import { sanitizeState } from './lib/backup';
+import { unlockAudio } from './lib/sound';
 import type { Activity } from './lib/types';
 import { Shell } from './components/layout/Shell';
 import { ToastViewport, type ToastItem } from './components/ui/Toasts';
@@ -157,7 +158,19 @@ export function App() {
 
   /* ---------- engines ---------- */
   useStudyEngine(state, dispatch, toast);
-  useReminderEngine(state.reminders, toast);
+  useMoveAlarmEngine(state, toast);
+  useReminderEngine(state.reminders, state.settings, toast);
+
+  /* ---------- audio unlock: browsers only allow sound after a tap or key press ---------- */
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+    window.addEventListener('keydown', unlock, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock, { capture: true });
+      window.removeEventListener('keydown', unlock, { capture: true });
+    };
+  }, []);
 
   /* ---------- welcome ---------- */
   useEffect(() => {

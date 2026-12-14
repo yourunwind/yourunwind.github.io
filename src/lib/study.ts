@@ -13,8 +13,27 @@ export const STUDY_MODES: Record<StudyMode, ModeSpec> = {
   pomodoro: { label: 'Pomodoro', focusMin: 25, breakMin: 5, blurb: '25 min focus · 5 min break' },
   exam: { label: 'Exam Sprint', focusMin: 45, breakMin: 10, blurb: '45 min focus · 10 min break' },
   deep: { label: 'Deep Focus', focusMin: 50, breakMin: 10, blurb: '50 min focus · 10 min break' },
+  custom: { label: 'Custom', focusMin: 30, breakMin: 5, blurb: 'Your own focus and break lengths' },
   stopwatch: { label: 'Stopwatch', focusMin: 0, breakMin: 0, blurb: 'Open-ended — log when done' },
 };
+
+type TimerLengths = Pick<StudyTimerState, 'mode' | 'customFocusMin' | 'customBreakMin'>;
+
+/** Focus minutes for the timer's mode (custom mode uses the student's own length). */
+export function focusMinFor(t: TimerLengths): number {
+  return t.mode === 'custom' ? t.customFocusMin : STUDY_MODES[t.mode].focusMin;
+}
+
+/** Break minutes for the timer's mode; 0 means the custom timer has no break. */
+export function breakMinFor(t: TimerLengths): number {
+  return t.mode === 'custom' ? t.customBreakMin : STUDY_MODES[t.mode].breakMin;
+}
+
+export function modeBlurb(t: TimerLengths): string {
+  if (t.mode !== 'custom') return STUDY_MODES[t.mode].blurb;
+  const b = t.customBreakMin;
+  return `${t.customFocusMin} min focus · ${b > 0 ? `${b} min break` : 'no break'}`;
+}
 
 export const DEFAULT_SUBJECTS = [
   'Math',
@@ -34,15 +53,14 @@ export function elapsedMs(t: Pick<StudyTimerState | MoveTimerState, 'running' | 
   return t.accumulatedMs + live;
 }
 
-export function phaseDurationMs(mode: StudyMode, phase: 'focus' | 'break'): number {
-  const spec = STUDY_MODES[mode];
-  return (phase === 'focus' ? spec.focusMin : spec.breakMin) * 60_000;
+export function phaseDurationMs(t: TimerLengths, phase: 'focus' | 'break'): number {
+  return (phase === 'focus' ? focusMinFor(t) : breakMinFor(t)) * 60_000;
 }
 
 /** Remaining ms in the current phase (Infinity for stopwatch). */
 export function remainingMs(t: StudyTimerState, now: number): number {
   if (t.mode === 'stopwatch') return Number.POSITIVE_INFINITY;
-  return Math.max(0, phaseDurationMs(t.mode, t.phase) - elapsedMs(t, now));
+  return Math.max(0, phaseDurationMs(t, t.phase) - elapsedMs(t, now));
 }
 
 export interface StudyAdvance {
@@ -56,16 +74,24 @@ export interface StudyAdvance {
 /**
  * Advance a running interval timer when its phase has run out. A finished focus
  * block rolls straight into its break (back-dated so time spent in a background
- * tab still counts); a finished break waits for the student to start again.
+ * tab still counts); a finished break waits for the student to start again. A
+ * custom timer with no break simply stops after its focus block.
  */
 export function advanceStudyTimer(t: StudyTimerState, now: number): StudyAdvance {
   if (!t.running || t.mode === 'stopwatch' || remainingMs(t, now) > 0) return { timer: t, completed: null, focusMinutes: 0 };
-  const overflow = elapsedMs(t, now) - phaseDurationMs(t.mode, t.phase);
+  const overflow = elapsedMs(t, now) - phaseDurationMs(t, t.phase);
   if (t.phase === 'focus') {
+    if (breakMinFor(t) === 0) {
+      return {
+        timer: { ...t, phase: 'focus', running: false, startedAt: null, accumulatedMs: 0, cycles: t.cycles + 1 },
+        completed: 'focus',
+        focusMinutes: focusMinFor(t),
+      };
+    }
     return {
       timer: { ...t, phase: 'break', running: true, startedAt: now - Math.max(0, overflow), accumulatedMs: 0 },
       completed: 'focus',
-      focusMinutes: STUDY_MODES[t.mode].focusMin,
+      focusMinutes: focusMinFor(t),
     };
   }
   return {

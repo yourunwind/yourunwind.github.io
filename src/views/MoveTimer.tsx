@@ -1,18 +1,21 @@
+import { useState } from 'react';
 import { CheckCircle2, Coffee, Flag, Info, Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import { useApp, useUI } from '../state/context';
 import { useNow } from '../hooks/useClock';
 import { elapsedMs, formatClock } from '../lib/study';
-import { DEFAULT_MOVE_TIMER, MOVE_PRESETS, movePresetTimer, type MovePreset } from '../lib/defaults';
+import { CUSTOM_MOVE, DEFAULT_MOVE_TIMER, MOVE_PRESETS, movePresetTimer, type MovePreset } from '../lib/defaults';
 import { PRESET_ACTIVITIES, type MoveTimerState } from '../lib/types';
 import { ActivityIcon } from '../components/ActivityIcon';
 import { Button } from '../components/ui/Button';
-import { PageHeader, Ring, SectionTitle } from '../components/ui/primitives';
+import { PageHeader, Ring, SectionTitle, Stepper } from '../components/ui/primitives';
+import { SoundControls } from '../components/SoundControls';
 
 export function MoveTimer() {
   const { state, dispatch, today } = useApp();
   const { openLog, toast } = useUI();
   const t = state.moveTimer;
   const now = useNow(t.running, 250);
+  const [customMin, setCustomMin] = useState(30);
   const elapsed = elapsedMs(t, now);
   const pristine = !t.running && t.accumulatedMs === 0;
   const target = t.targetMin ? t.targetMin * 60_000 : null;
@@ -24,6 +27,15 @@ export function MoveTimer() {
   const start = () => set({ ...t, running: true, startedAt: Date.now() });
   const pause = () => set({ ...t, running: false, startedAt: null, accumulatedMs: elapsedMs(t, Date.now()) });
   const reset = () => set({ ...DEFAULT_MOVE_TIMER });
+
+  const startCustom = () => {
+    if (!pristine) {
+      toast({ message: 'Finish & log or reset the current timer first.', tone: 'warning' });
+      return;
+    }
+    set({ running: true, startedAt: Date.now(), accumulatedMs: 0, label: `Custom ${customMin} min`, activity: t.activity, targetMin: customMin, isBreak: false });
+    toast({ message: `${customMin}-minute ${t.activity.toLowerCase()} timer started`, tone: 'info', duration: 2500 });
+  };
 
   const startPreset = (p: MovePreset) => {
     if (!pristine) {
@@ -130,15 +142,44 @@ export function MoveTimer() {
                   </button>
                 ))}
               </div>
-              <p className="mt-4 flex items-start gap-2 text-xs text-ink-3">
+              <SoundControls className="mt-4" />
+              <p className="mt-3 flex items-start gap-2 text-xs text-ink-3">
                 <Info size={14} className="mt-px shrink-0" aria-hidden="true" />
-                Time is stored as a start timestamp, so the clock stays accurate across tabs, reloads and sleep.
+                Time is stored as a start timestamp, so the clock stays accurate across tabs, reloads and sleep. The alarm rings when a target is reached.
               </p>
             </div>
           </div>
         </section>
 
         <div className="grid min-w-0 content-start gap-5">
+          <section className="card card-pad" aria-labelledby="custom-move-title">
+            <SectionTitle id="custom-move-title" title="Your own timer" subtitle={`Pick any length — counts down for ${t.activity.toLowerCase()} and rings at the end`} />
+            <div className="flex flex-wrap items-center gap-2">
+              <Stepper
+                id="custom-move-min"
+                label="Target minutes"
+                unit="min"
+                editable
+                value={customMin}
+                min={CUSTOM_MOVE.min}
+                max={CUSTOM_MOVE.max}
+                step={5}
+                onChange={setCustomMin}
+              />
+              <Button variant="primary" icon={<Play size={17} />} onClick={startCustom} disabled={!pristine}>
+                Start {customMin} min
+              </Button>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Target presets">
+              {[10, 20, 30, 45, 60, 90].map((m) => (
+                <button key={m} type="button" className="chip px-3 text-xs" aria-pressed={customMin === m} onClick={() => setCustomMin(m)}>
+                  {m < 60 ? `${m}m` : `${m / 60}h`}
+                </button>
+              ))}
+            </div>
+            {!pristine && <p className="mt-2 text-xs text-ink-3">Finish &amp; log or reset the running timer to start a new one.</p>}
+          </section>
+
           <section className="card card-pad" aria-labelledby="presets-title">
             <SectionTitle id="presets-title" title="Quick presets" subtitle="Presets tagged “Break” count toward sedentary-break milestones" />
             <div className="stagger grid gap-2 sm:grid-cols-2 lg:grid-cols-1">

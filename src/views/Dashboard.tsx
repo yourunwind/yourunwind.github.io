@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
-import { ArrowRight, BarChart3, CalendarRange, Footprints, Plus, Timer, TrendingUp } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowRight, BarChart3, CalendarRange, Footprints, Plus, RefreshCw, Timer, TrendingUp } from 'lucide-react';
 import { useApp, useUI } from '../state/context';
 import { buildAlerts } from '../lib/alerts';
+import { quoteFor } from '../lib/quotes';
 import { fourWeekComparison, sortActivities, weeklySummary } from '../lib/metrics';
 import { formatLong } from '../lib/dates';
 import { MOVE_PRESETS } from '../lib/defaults';
@@ -16,14 +17,6 @@ import { ActivityIcon } from '../components/ActivityIcon';
 import { EmptyState, SectionTitle } from '../components/ui/primitives';
 import { Button } from '../components/ui/Button';
 import { useActivityActions } from '../hooks/useActivityActions';
-
-function greeting(): string {
-  const h = new Date().getHours();
-  if (h < 5) return 'Up late';
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
-}
 
 const QUICK = [
   { activity: 'Walking', minutes: 20 },
@@ -45,6 +38,7 @@ export function Dashboard() {
   const recent = useMemo(() => sortActivities(state.activities).slice(0, 5), [state.activities]);
   const firstName = state.settings.name.split(' ')[0];
   const thisWeek = weeks[weeks.length - 1];
+  const [quoteShift, setQuoteShift] = useState(0);
 
   const startStretch = () => {
     const p = MOVE_PRESETS[0];
@@ -62,14 +56,33 @@ export function Dashboard() {
       <FactStrip today={today} />
 
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-ink-3">{formatLong(today)}</p>
-          <h1 className="mt-0.5 text-[26px] leading-tight font-extrabold tracking-[-0.035em] text-ink sm:text-[32px]">
-            {greeting()}, {firstName}
-            <span className="ml-1.5 inline-block" aria-hidden="true">
-              👋
-            </span>
-          </h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="sr-only">Dashboard</h1>
+          <p className="text-sm font-medium text-ink-3">
+            {formatLong(today)} · {firstName}, today is the day that counts
+          </p>
+          <figure className="mt-1 flex max-w-3xl items-start gap-2">
+            <blockquote key={quoteShift} className="animate-fade-in min-w-0">
+              <p className="text-[22px] leading-[1.2] font-extrabold tracking-[-0.03em] text-balance text-ink sm:text-[28px]">
+                <span className="text-accent-text" aria-hidden="true">
+                  “
+                </span>
+                {quoteFor(today, quoteShift)}
+                <span className="text-accent-text" aria-hidden="true">
+                  ”
+                </span>
+              </p>
+            </blockquote>
+            <button
+              type="button"
+              onClick={() => setQuoteShift((n) => n + 1)}
+              className="mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink-3 transition hover:bg-surface-2 hover:text-ink sm:h-9 sm:w-9"
+              aria-label="Show another quote"
+              title="Another one"
+            >
+              <RefreshCw size={17} aria-hidden="true" />
+            </button>
+          </figure>
         </div>
         <div className="hidden gap-2 sm:flex">
           <Button variant="secondary" icon={<Timer size={17} />} onClick={startStretch}>
