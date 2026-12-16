@@ -97,12 +97,12 @@ describe('reminder countdown', () => {
   });
 });
 
-describe('rename to UnWind', () => {
-  it('new backups are tagged unwind and old FitStreak backups still restore', () => {
+describe('backup app id', () => {
+  it('new backups are tagged fitstreak and backups from the brief UnWind name still restore', () => {
     const state = sanitizeState(null, TODAY).state;
-    expect(JSON.parse(createBackup(state)).app).toBe('unwind');
-    expect(backupFileName(TODAY)).toBe(`unwind-backup-${TODAY}.json`);
-    expect(parseBackup(JSON.stringify({ app: 'fitstreak', version: 1, data: { activities: [] } }), TODAY).ok).toBe(true);
+    expect(JSON.parse(createBackup(state)).app).toBe('fitstreak');
+    expect(backupFileName(TODAY)).toBe(`fitstreak-backup-${TODAY}.json`);
+    expect(parseBackup(JSON.stringify({ app: 'unwind', version: 1, data: { activities: [] } }), TODAY).ok).toBe(true);
     expect(parseBackup(JSON.stringify({ app: 'someone-else', version: 1, data: { activities: [] } }), TODAY).ok).toBe(false);
   });
 });

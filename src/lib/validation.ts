@@ -1,5 +1,5 @@
 /**
- * Strict, side-effect-free validators for every form in UnWind.
+ * Strict, side-effect-free validators for every form in FitStreak.
  * Validators take the RAW string the user typed so we can explain exactly
  * what is wrong (decimals, scientific notation, signs…) instead of silently
  * coercing to a default.

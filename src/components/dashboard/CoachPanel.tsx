@@ -55,7 +55,7 @@ export function CoachPanel() {
       setNote(
         API_AVAILABLE
           ? 'Coach server unreachable — showing offline coaching from your data.'
-          : 'This web version has no AI server, so it uses built-in coaching from your data. Run UnWind with its server and an API key for AI replies.',
+          : 'This web version has no AI server, so it uses built-in coaching from your data. Run FitStreak with its server and an API key for AI replies.',
       );
     } finally {
       setLoading(false);

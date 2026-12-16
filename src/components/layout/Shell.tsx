@@ -25,7 +25,7 @@ import { Modal } from '../ui/Modal';
 import { MOBILE_PRIMARY, NAV_ITEMS, navItem } from './nav';
 
 const LOGO_URL = `url("${import.meta.env.BASE_URL}logo-mask.png")`;
-/** The UnWind mark is a white-on-transparent PNG used as a mask, so it takes the brand gradient. */
+/** The FitStreak mark is a white-on-transparent PNG used as a mask, so it takes the brand gradient. */
 const LOGO_MASK = {
   maskImage: LOGO_URL,
   WebkitMaskImage: LOGO_URL,
@@ -45,11 +45,11 @@ function Logo({ compact = false }: { compact?: boolean }) {
       </span>
       {!compact && (
         <span className="leading-none">
-          <span className="block text-[17px] font-extrabold tracking-[-0.03em] text-ink">UnWind</span>
+          <span className="block text-[17px] font-extrabold tracking-[-0.03em] text-ink">FitStreak</span>
           <span className="block text-[11px] font-medium text-ink-3">Move · Focus · Recover</span>
         </span>
       )}
-      {compact && <span className="text-[17px] font-extrabold tracking-[-0.03em] text-ink">UnWind</span>}
+      {compact && <span className="text-[17px] font-extrabold tracking-[-0.03em] text-ink">FitStreak</span>}
     </div>
   );
 }
@@ -312,7 +312,7 @@ function MobileTopBar() {
   const { openLog } = useUI();
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-2 border-b border-line bg-bg/85 px-4 backdrop-blur-xl lg:hidden">
-      <a href="#/" aria-label="UnWind home">
+      <a href="#/" aria-label="FitStreak home">
         <Logo compact />
       </a>
       <div className="flex min-w-0 items-center gap-1">

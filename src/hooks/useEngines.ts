@@ -14,8 +14,8 @@ import { showNotification } from '../lib/browser';
 import { ringAlarm, stopRingtone } from '../lib/sound';
 import { nextSleepReminder, setReminderDue, type ReminderDue } from '../lib/reminderClock';
 
-const PHASE_LOCK_KEY = 'unwind:phase-done';
-const MOVE_LOCK_KEY = 'unwind:move-done';
+const PHASE_LOCK_KEY = 'fitstreak:phase-done';
+const MOVE_LOCK_KEY = 'fitstreak:move-done';
 
 /** Claim an event so two open tabs never handle (log, ring) the same one twice. */
 function claim(key: string, id: string): boolean {

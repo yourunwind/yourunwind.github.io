@@ -376,7 +376,7 @@ function DataCard() {
             </>
           ) : (
             <>
-              <p className="mt-1 text-[13px] text-ink-3">Removes everything UnWind stored in this browser. Two-step confirmation.</p>
+              <p className="mt-1 text-[13px] text-ink-3">Removes everything FitStreak stored in this browser. Two-step confirmation.</p>
               <Button variant="secondary" size="sm" className="mt-3 hover:border-danger/40 hover:text-danger-text" onClick={() => setConfirmClear(true)}>
                 Clear all…
               </Button>
@@ -437,7 +437,7 @@ export function Profile() {
               <UserRound size={16} aria-hidden="true" /> Privacy
             </h2>
             <p className="mt-1.5">
-              UnWind needs no account. Data never leaves this device unless you export it, tap “Ask AI coach” (it receives only your nickname and weekly
+              FitStreak needs no account. Data never leaves this device unless you export it, tap “Ask AI coach” (it receives only your nickname and weekly
               summary numbers — no notes or history) or create a sync code.
             </p>
           </section>

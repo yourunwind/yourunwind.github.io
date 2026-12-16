@@ -1,6 +1,6 @@
 /**
  * Blunt, honest one-liners for the top of the dashboard — written for
- * UnWind. No "good morning": the point is that today is the only day you
+ * FitStreak. No "good morning": the point is that today is the only day you
  * can actually train, so get moving.
  */
 export const QUOTES: readonly string[] = [

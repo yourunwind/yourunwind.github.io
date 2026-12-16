@@ -4,9 +4,9 @@ import { buildSampleState } from '../lib/sampleData';
 import { emptyState } from '../lib/defaults';
 import type { AppState, Theme } from '../lib/types';
 
-export const STORAGE_KEY = 'unwind:v1';
-/** The app used to be called FitStreak; data saved under the old key is moved on first load. */
-export const LEGACY_STORAGE_KEY = 'fitstreak:v1';
+export const STORAGE_KEY = 'fitstreak:v1';
+/** The app was briefly called UnWind; data saved under that key is moved back on first load. */
+export const LEGACY_STORAGE_KEY = 'unwind:v1';
 
 function readSaved(): string | null {
   const current = localStorage.getItem(STORAGE_KEY);

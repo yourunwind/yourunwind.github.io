@@ -1,8 +1,8 @@
 {
-  "name": "unwind",
+  "name": "fitstreak",
   "private": true,
   "version": "1.0.0",
-  "description": "UnWind — Fitness, Activity & Student Wellness Tracker. Local-first, zero-login activity tracker for students.",
+  "description": "FitStreak — Fitness, Activity & Student Wellness Tracker. Local-first, zero-login activity tracker for students.",
   "type": "module",
   "engines": {
     "node": ">=20.19"

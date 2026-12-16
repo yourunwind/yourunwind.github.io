@@ -36,9 +36,9 @@ import {
 } from './types';
 import { cleanText, validateActivityName, validateDate, validateSubject } from './validation';
 
-export const BACKUP_APP = 'unwind';
-/** Backups made before the rename to UnWind are still accepted. */
-const BACKUP_APPS: readonly unknown[] = [BACKUP_APP, 'fitstreak'];
+export const BACKUP_APP = 'fitstreak';
+/** Backups made while the app was briefly called UnWind are still accepted. */
+const BACKUP_APPS: readonly unknown[] = [BACKUP_APP, 'unwind'];
 export const BACKUP_VERSION = 1;
 export const MAX_BACKUP_BYTES = 5_000_000;
 const MAX_RECORDS = 10_000;
@@ -66,7 +66,7 @@ export function createBackup(state: AppState, now: number = Date.now()): string 
 }
 
 export function backupFileName(today: string): string {
-  return `unwind-backup-${today}.json`;
+  return `fitstreak-backup-${today}.json`;
 }
 
 function safeId(v: unknown, prefix: string, used: Set<string>, makeId: IdFactory): string {
@@ -389,9 +389,9 @@ export function parseBackup(text: string, today: string, makeId: IdFactory = uid
   if (!isObj(parsed)) return { ok: false, error: 'Backup must be a JSON object.' };
   let data: unknown = parsed;
   if ('app' in parsed || 'data' in parsed) {
-    if (!BACKUP_APPS.includes(parsed.app)) return { ok: false, error: "This backup wasn't created by UnWind." };
+    if (!BACKUP_APPS.includes(parsed.app)) return { ok: false, error: "This backup wasn't created by FitStreak." };
     if (typeof parsed.version !== 'number' || parsed.version > BACKUP_VERSION)
-      return { ok: false, error: 'This backup comes from a newer, unsupported version of UnWind.' };
+      return { ok: false, error: 'This backup comes from a newer, unsupported version of FitStreak.' };
     data = parsed.data;
   }
   if (!isObj(data) || !Array.isArray(data.activities))
